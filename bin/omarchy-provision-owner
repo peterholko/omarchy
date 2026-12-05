@@ -807,7 +807,7 @@ user_form() {
     omarchy_prompt_username || return $?
   fi
 
-  if $CHILD_INSTALL; then
+  if ${CHILD_INSTALL:-false}; then
     omarchy_prompt_password kid || return $?
 
     step "$(omarchy_form_text ownerSetup.parentPasswordStep)"
@@ -907,7 +907,7 @@ create_user() {
 
   printf '%s:%s\n' "$username" "$password" | chpasswd
   # Root is the parent on a child install; otherwise the one password is both.
-  if $CHILD_INSTALL; then
+  if ${CHILD_INSTALL:-false}; then
     printf '%s:%s\n' root "$parent_password" | chpasswd
   else
     printf '%s:%s\n' root "$password" | chpasswd
@@ -928,7 +928,7 @@ create_user() {
 
   # sudo and polkit ask for the parent password, and the kid account holds an
   # explicit grant instead of wheel. Idempotent, so a retry is safe.
-  if $CHILD_INSTALL; then
+  if ${CHILD_INSTALL:-false}; then
     omarchy-parent apply --user "$username"
   fi
 }
@@ -1459,7 +1459,7 @@ run_setup() {
       continue
     fi
     if ! rekey_accepts_password; then
-      if $CHILD_INSTALL; then
+      if ${CHILD_INSTALL:-false}; then
         notice "$(omarchy_form_text ownerSetup.samePasswords)" 4
       else
         notice "$(omarchy_form_text ownerSetup.samePassword)" 4
