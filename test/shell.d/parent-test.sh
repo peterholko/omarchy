@@ -42,11 +42,17 @@ pass "the kid account keeps exactly the browser accent write passwordless"
 rules_js=$(sed -n "/<<'RULES'/,/^RULES$/p" "$parent" | grep -vE "^(RULES|.*<<'RULES')")
 RULES_JS="$rules_js" run_node_test <<'JS'
 const admins = []
-const polkit = { addAdminRule: fn => admins.push(fn), addRule: () => fail('the parent rule adds no authorization rule') }
+const rules = []
+const polkit = { addAdminRule: fn => admins.push(fn), addRule: fn => rules.push(fn), Result: { AUTH_ADMIN: 'auth_admin' } }
 new Function('polkit', process.env.RULES_JS)(polkit)
 assertEqual(admins.length, 1, 'the parent rules file registers one admin rule')
 assertDeepEqual(admins[0]({ id: 'org.freedesktop.policykit.exec' }, { user: 'kid' }), ['unix-user:root'],
   'administrative prompts authenticate as root for every action and subject')
+assertEqual(rules.length, 1, 'the parent rules file registers one authorization rule')
+assertEqual(rules[0]({ id: 'org.omarchy.pkg-add-curated.claude_code' }, { user: 'kid', active: true, local: true }), 'auth_admin',
+  'a curated app install asks for the parent password even from the active session')
+assertEqual(rules[0]({ id: 'org.freedesktop.NetworkManager.network-control' }, { user: 'kid' }), undefined,
+  'every other action keeps its own defaults')
 JS
 
 # Ordering that keeps sudo usable throughout: root's password is checked
