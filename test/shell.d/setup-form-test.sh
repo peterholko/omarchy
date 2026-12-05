@@ -66,6 +66,9 @@ fi
 if [[ -n ${PRESET_PASSWORD:-} ]]; then
   password=$PRESET_PASSWORD
 fi
+if [[ -n ${PRESET_PARENT_PASSWORD:-} ]]; then
+  parent_password=$PRESET_PARENT_PASSWORD
+fi
 
 trap 'if [[ ${FUNCNAME[0]:-} == "$PROMPT_FN" ]]; then printf "returned\n" >>"$MARKER"; printf "%s\n" "$language" >"$GUM_DIR/language-returned"; fi' RETURN
 
@@ -510,6 +513,13 @@ for confirmation in 0 1 130; do
   grep -qF -- $'table -s \t -p' "$GUM_ARGS" || fail "review tells gum to use tab-separated input"
 done
 pass "review uses tab-separated cells and propagates confirmation status"
+
+PRESET_PARENT_PASSWORD=parent-secret run_prompt omarchy_form_review '0:' '0:'
+assert_status 0 "review of a child install confirms"
+grep -qxF $'Kid password\t********' "$tmp_dir/stdin.1" || fail "review shows the kid password at a fixed width" "$(<"$tmp_dir/stdin.1")"
+grep -qxF $'Parent password\t********' "$tmp_dir/stdin.1" || fail "review shows the parent password at a fixed width" "$(<"$tmp_dir/stdin.1")"
+! grep -q $'^Password\t' "$tmp_dir/stdin.1" || fail "review of a child install has no plain password row"
+pass "review masks a child install's kid and parent passwords at a fixed width"
 
 # Under set -euo pipefail (and systemd's IgnoreSIGPIPE=yes), a picker exiting
 # before draining stdin must not break the prompt with SIGPIPE/EPIPE.

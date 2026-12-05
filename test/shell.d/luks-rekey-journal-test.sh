@@ -1048,6 +1048,8 @@ for run_spec in "${matrix[@]}"; do
 done
 child_install=false
 parent_password=""
+platform=x86
+backend=fake
 # A fresh single-slot OEM install reuses validated LUKS calibration parameters
 # and skips the redundant negative Argon2id probe after retirement.
 fixture

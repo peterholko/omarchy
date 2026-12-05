@@ -210,11 +210,11 @@ grep -q '"setup.security.fido2": {[^}]*"when":"! omarchy-profile-child"' "$menu"
 grep -q '"update.omarchy": {[^}]*"when":"! omarchy-profile-child"' "$menu" || fail "Update > Omarchy stays off a child install's menu"
 grep -q '"update.channel": {[^}]*"when":"! omarchy-profile-child"' "$menu" || fail "Update > Channel stays off a child install's menu"
 grep -q '"update.firmware": {[^}]*"when":"! omarchy-profile-child"' "$menu" || fail "Update > Firmware stays off a child install's menu"
-grep -q '"learn.community": {[^}]*"when":"! omarchy-profile-child"' "$menu" || fail "Learn > Community stays off a child install's menu"
+grep -q '"learn.community": {[^}]*"when":"! omarchy-profile-child[" ]' "$menu" || fail "Learn > Community stays off a child install's menu"
 if grep -q '"system": {[^}]*omarchy-profile-child' "$menu"; then
   fail "System stays on a child install so lock and power remain reachable"
 fi
-grep -q '"update.password.parent": {[^}]*"when":"omarchy-profile-child"' "$menu" || fail "Update > Password > Parent stays on a child install"
+grep -q '"update.parent-password": {[^}]*"when":"omarchy-profile-child"' "$menu" || fail "Update > Parent Password stays on a child install"
 pass "the menu keeps the grants that would land on the kid account off a child install"
 
 # Search lists every entry whose own guard passes, whatever its parents'
