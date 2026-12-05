@@ -15,5 +15,5 @@ if omarchy-hw-fingerprint && [[ ! -f /etc/pam.d/omarchy-lock-fingerprint ]] &&
   fi
   omarchy-notification-send -u critical -g 󰈷 "$(omarchy-i18n firstRun.fingerprintTitle)" \
     "$body" \
-    --exec omarchy-launch-floating-terminal-with-presentation omarchy-setup-security-fingerprint
+    --exec omarchy-setup-security-fingerprint
 fi

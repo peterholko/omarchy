@@ -90,6 +90,7 @@ chmod +x "$trusted_root_bin/omarchy-profile-child"
 ln -s "$trusted_root_bin/omarchy-profile-child" "$poison_bin/omarchy-profile-child"
 
 packaged_sddm=$'#%PAM-1.0\nauth       include system-login\naccount    include system-login\npassword   include system-login\nsession    include system-login'
+packaged_greetd=$'#%PAM-1.0\nauth      include                     greetd\n-auth     optional                    pam_gnome_keyring.so\naccount   include                     greetd\nsession   include                     greetd'
 
 export TEST_ATTACK_ARGS="$attack_args"
 export TEST_ATTACK_MARKER="$attack_marker"
@@ -210,8 +211,9 @@ done
 
 reset_runtime_files() {
   rm -f "$password_pam" "$fingerprint_pam" "$trusted_uid" "$trusted_args" "$attack_marker" "$attack_args"
-  rm -f "$pam_dir/sddm.omarchy-orig"
+  rm -f "$pam_dir/sddm.omarchy-orig" "$pam_dir/omarchy-login.omarchy-orig"
   printf '%s\n' "$packaged_sddm" >"$pam_dir/sddm"
+  printf '%s\n' "$packaged_greetd" >"$pam_dir/omarchy-login"
 }
 
 run_as_root() {
@@ -235,6 +237,8 @@ grep -Fx 'account    include                     system-local-login' "$password_
   fail "the isolated root lock-helper run writes the complete password PAM stack"
 [[ $(<"$pam_dir/sddm") == "$packaged_sddm" && ! -e $pam_dir/sddm.omarchy-orig ]] ||
   fail "the default root lock helper leaves the scratch login stack unchanged"
+[[ $(<"$pam_dir/omarchy-login") == "$packaged_greetd" && ! -e $pam_dir/omarchy-login.omarchy-orig ]] ||
+  fail "the default root lock helper leaves the scratch greetd login stack unchanged"
 [[ -x $test_tmp/system-sleep/fprintd-resume ]] ||
   fail "the lock helper installs the resume hook beside the fingerprint PAM file"
 [[ -f $test_tmp/fprintd.service.d/10-stop-timeout.conf ]] ||
@@ -242,18 +246,25 @@ grep -Fx 'account    include                     system-local-login' "$password_
 pass "the hardened root lock helper uses the trusted fingerprint probe"
 
 run_as_root "$patched_helper" "the hardened lock helper runs with a child profile in an isolated root context" child
-[[ $(<"$pam_dir/sddm.omarchy-orig") == "$packaged_sddm" ]] ||
-  fail "the child root lock helper preserves the scratch packaged login stack"
-for pam in "$password_pam" "$pam_dir/sddm"; do
+[[ $(<"$pam_dir/sddm.omarchy-orig") == "$packaged_sddm" && $(<"$pam_dir/omarchy-login.omarchy-orig") == "$packaged_greetd" ]] ||
+  fail "the child root lock helper preserves the scratch packaged login stacks"
+for pam in "$password_pam" "$pam_dir/sddm" "$pam_dir/omarchy-login"; do
   grep -F 'pam_exec.so quiet seteuid expose_authtok /usr/bin/omarchy-parent-unlock' "$pam" >/dev/null ||
-    fail "the child root lock helper writes the parent password into both scratch PAM stacks"
+    fail "the child root lock helper writes the parent password into every scratch PAM stack"
 done
+! grep -Eq '^auth[[:space:]]+include[[:space:]]+greetd' "$pam_dir/omarchy-login" ||
+  fail "the child greetd login stack replaces greetd's auth include"
+grep -Fx -- '-auth     optional                    pam_gnome_keyring.so' "$pam_dir/omarchy-login" >/dev/null &&
+  grep -Fx 'session   include                     greetd' "$pam_dir/omarchy-login" >/dev/null ||
+  fail "the child greetd login stack keeps every other line of the packaged service"
 [[ ! -e $attack_marker ]] || fail "the child root lock helper executes the user-planted fprintd-list"
 pass "the hardened child root lock helper writes isolated lock and login stacks"
 
 run_as_root "$patched_helper" "the hardened lock helper restores the default profile in an isolated root context"
 [[ $(<"$pam_dir/sddm") == "$packaged_sddm" && ! -e $pam_dir/sddm.omarchy-orig ]] ||
   fail "the default root lock helper restores the scratch packaged login stack"
+[[ $(<"$pam_dir/omarchy-login") == "$packaged_greetd" && ! -e $pam_dir/omarchy-login.omarchy-orig ]] ||
+  fail "the default root lock helper restores the scratch packaged greetd login stack"
 pass "the hardened root lock helper restores the isolated default login stack"
 
 reset_runtime_files

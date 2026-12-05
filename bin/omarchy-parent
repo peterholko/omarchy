@@ -129,6 +129,14 @@ install_polkit_rule() {
 polkit.addAdminRule(function(action, subject) {
   return ["unix-user:root"];
 });
+
+// The apps Omarchy curates install without a password for the active session
+// (org.omarchy.pkg-add-curated.*); here they ask the parent like any install.
+polkit.addRule(function(action, subject) {
+  if (action.id.indexOf("org.omarchy.pkg-add-curated.") === 0) {
+    return polkit.Result.AUTH_ADMIN;
+  }
+});
 RULES
   if [[ ! -f $target ]] || ! cmp -s "$stage" "$target"; then
     install -Dm644 "$stage" "$target"

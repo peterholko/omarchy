@@ -2,24 +2,42 @@
 
 # omarchy:summary=Ensure default application launchers are installed.
 
-# Copy .desktop declarations
-mkdir -p ~/.local/share/applications
-cp "$OMARCHY_PATH"/applications/*.desktop ~/.local/share/applications/
-
-# Skel already planted the adult set. On a child install, drop the launchers
-# listed in omarchy-child-hidden-applications rather than skipping the copy.
-if omarchy-profile-child; then
-  hidden="$OMARCHY_PATH/install/omarchy-child-hidden-applications"
-  if [[ -f $hidden ]]; then
-    while IFS= read -r name || [[ -n $name ]]; do
-      [[ -z $name || $name == \#* ]] && continue
-      rm -f "$HOME/.local/share/applications/${name}.desktop"
-    done <"$hidden"
-  fi
+# A child install leaves out the launchers listed in
+# omarchy-child-hidden-applications, and deletes the copies skel already
+# planted rather than only skipping them.
+hidden=()
+if omarchy-profile-child && [[ -f $OMARCHY_PATH/install/omarchy-child-hidden-applications ]]; then
+  while IFS= read -r name || [[ -n $name ]]; do
+    [[ -z $name || $name == \#* ]] || hidden+=("$name")
+  done <"$OMARCHY_PATH/install/omarchy-child-hidden-applications"
 fi
 
+hidden_launcher() {
+  local name
+  for name in "${hidden[@]}"; do
+    [[ $name == "$1" ]] && return 0
+  done
+  return 1
+}
+
+# The region's list names the launchers it installs (docs/regions.md).
+mkdir -p ~/.local/share/applications
+launchers=()
+while read -r name; do
+  hidden_launcher "$name" && continue
+  launchers+=("$OMARCHY_PATH/applications/$name.desktop")
+done < <(sed -e 's/[[:space:]]*#.*//' -e '/^[[:space:]]*$/d' "$OMARCHY_PATH/default/regions/$(omarchy-region)/applications")
+
+for name in "${hidden[@]}"; do
+  rm -f "$HOME/.local/share/applications/$name.desktop"
+done
+
 if omarchy-cmd-present alacritty; then
-  cp "$OMARCHY_PATH/default/alacritty/Alacritty.desktop" ~/.local/share/applications/
+  launchers+=("$OMARCHY_PATH/default/alacritty/Alacritty.desktop")
+fi
+
+if (( ${#launchers[@]} > 0 )); then
+  cp -t ~/.local/share/applications -- "${launchers[@]}"
 fi
 
 update-desktop-database ~/.local/share/applications

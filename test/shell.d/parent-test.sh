@@ -42,11 +42,17 @@ pass "the kid account keeps exactly the browser accent write passwordless"
 rules_js=$(sed -n "/<<'RULES'/,/^RULES$/p" "$parent" | grep -vE "^(RULES|.*<<'RULES')")
 RULES_JS="$rules_js" run_node_test <<'JS'
 const admins = []
-const polkit = { addAdminRule: fn => admins.push(fn), addRule: () => fail('the parent rule adds no authorization rule') }
+const rules = []
+const polkit = { addAdminRule: fn => admins.push(fn), addRule: fn => rules.push(fn), Result: { AUTH_ADMIN: 'auth_admin' } }
 new Function('polkit', process.env.RULES_JS)(polkit)
 assertEqual(admins.length, 1, 'the parent rules file registers one admin rule')
 assertDeepEqual(admins[0]({ id: 'org.freedesktop.policykit.exec' }, { user: 'kid' }), ['unix-user:root'],
   'administrative prompts authenticate as root for every action and subject')
+assertEqual(rules.length, 1, 'the parent rules file registers one authorization rule')
+assertEqual(rules[0]({ id: 'org.omarchy.pkg-add-curated.claude_code' }, { user: 'kid', active: true, local: true }), 'auth_admin',
+  'a curated app install asks for the parent password even from the active session')
+assertEqual(rules[0]({ id: 'org.freedesktop.NetworkManager.network-control' }, { user: 'kid' }), undefined,
+  'every other action keeps its own defaults')
 JS
 
 # Ordering that keeps sudo usable throughout: root's password is checked
@@ -204,11 +210,11 @@ grep -q '"setup.security.fido2": {[^}]*"when":"! omarchy-profile-child"' "$menu"
 grep -q '"update.omarchy": {[^}]*"when":"! omarchy-profile-child"' "$menu" || fail "Update > Omarchy stays off a child install's menu"
 grep -q '"update.channel": {[^}]*"when":"! omarchy-profile-child"' "$menu" || fail "Update > Channel stays off a child install's menu"
 grep -q '"update.firmware": {[^}]*"when":"! omarchy-profile-child"' "$menu" || fail "Update > Firmware stays off a child install's menu"
-grep -q '"learn.community": {[^}]*"when":"! omarchy-profile-child"' "$menu" || fail "Learn > Community stays off a child install's menu"
+grep -q '"learn.community": {[^}]*"when":"! omarchy-profile-child[" ]' "$menu" || fail "Learn > Community stays off a child install's menu"
 if grep -q '"system": {[^}]*omarchy-profile-child' "$menu"; then
   fail "System stays on a child install so lock and power remain reachable"
 fi
-grep -q '"update.password.parent": {[^}]*"when":"omarchy-profile-child"' "$menu" || fail "Update > Password > Parent stays on a child install"
+grep -q '"update.parent-password": {[^}]*"when":"omarchy-profile-child"' "$menu" || fail "Update > Parent Password stays on a child install"
 pass "the menu keeps the grants that would land on the kid account off a child install"
 
 # Search lists every entry whose own guard passes, whatever its parents'

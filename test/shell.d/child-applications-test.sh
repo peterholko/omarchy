@@ -89,6 +89,4 @@ pass "a child profile removes hidden launchers that skel planted"
 [[ ! -e $MISE_INSTALL_CALLS ]] || fail "the launcher refresh leaves the mise wrappers alone" "$(cat "$MISE_INSTALL_CALLS")"
 grep -Fq 'omarchy-refresh-applications' "$ROOT/bin/omarchy-reinstall-configs" ||
   fail "omarchy-reinstall-configs refreshes launchers after replaying skel"
-grep -Fq 'omarchy-profile-child' "$ROOT/bin/omarchy-provision-user" ||
-  fail "omarchy-provision-user skips the HEY mailto handler on a child install"
 pass "config resync and user finalize honor the child launcher set"

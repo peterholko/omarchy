@@ -26,10 +26,8 @@ user_form=$(section user_form)
 pass "the user form asks for both passwords on a child install"
 
 confirm=$(section confirm_form)
-[[ $confirm != *'${#password}'* ]] || fail "the summary no longer masks by password length"
-[[ $confirm == *'Parent password,$mask'* ]] || fail "the summary shows a parent password row on a child install"
-[[ $confirm == *'${parent_row}Hostname,'* ]] || fail "the parent password row sits above the hostname"
-pass "the summary masks both passwords at a fixed width"
+[[ $confirm == *'omarchy_form_review'* ]] || fail "the summary is the setup form's review, which masks a child install's passwords (setup-form-test.sh)"
+pass "the summary is the shared review"
 
 create=$(section create_user)
 [[ $create == *"printf '%s:%s\\n' root \"\$parent_password\" | chpasswd"* ]] || fail "root gets the parent password on a child install"
@@ -49,7 +47,9 @@ accepts=$(section rekey_accepts_password)
 [[ $accepts == *$'rekey_extra_passwords\n  luks_rekey_accepts_password "$device"'* ]] || fail "the password check before the accounts change covers the parent password"
 helper="$ROOT/install/provisioning/luks-rekey.sh"
 grep -Fq '[[ -n $(luks_slot_for "$extra" "$device") ]] || return 1' "$helper" || fail "the shared re-key refuses a changed extra password once the staged key is retired"
-grep -Fq 'Enter the same kid and parent passwords.' "$owner" || fail "a child install's refusal names both passwords"
+grep -Fq 'omarchy_form_text ownerSetup.samePasswords' "$owner" &&
+  [[ $(jq -r '."ownerSetup.samePasswords"' "$ROOT/default/i18n/en/cli.json") == *'Enter the same kid and parent passwords.' ]] ||
+  fail "a child install's refusal names both passwords"
 grep -Fq 'rekey_state_put owner_slot "$owner" extra_slots "$kept" phase owner' "$helper" || fail "the shared re-key journals the extra slots it keeps"
 grep -Fq '[[ $slot == "$owner" || " $extras " == *" $slot "* ]] && continue' "$helper" || fail "the shared re-key retires every slot but the ones it keeps"
 grep -Fq 'luks_record_slots "$(rekey_state_get owner_slot)" "${extras_kept%% *}"' "$helper" || fail "the shared re-key records the parent slot as the second kept slot"
